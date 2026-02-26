@@ -272,6 +272,12 @@ type ClientConfig struct {
 	// UnixSocketConfig configures additional options for any Unix sockets
 	// that are created. Not normally required. Not supported on Windows.
 	UnixSocketConfig *UnixSocketConfig
+
+	// SkipLogParsing disables JSON log parsing for plugin stderr. When true,
+	// each line is logged verbatim without attempting to unmarshal it as an
+	// hclog JSON entry. This avoids the cost of JSON parsing for plugins that
+	// are known not to emit structured logs.
+	SkipLogParsing bool
 }
 
 type UnixSocketConfig struct {
@@ -1152,6 +1158,12 @@ func (c *Client) logStderr(name string, r io.Reader) {
 	// continuation indicates the previous line was a prefix
 	continuation := false
 
+	// panicDetected is set when we see a "panic:" prefix. Once set, all
+	// subsequent lines (the goroutine stack trace) are also logged at Error
+	// level so that panics are always visible regardless of the plugin's
+	// configured log level.
+	panicDetected := false
+
 	for {
 		line, isPrefix, err := reader.ReadLine()
 		switch {
@@ -1180,25 +1192,47 @@ func (c *Client) logStderr(name string, r io.Reader) {
 
 		c.config.Stderr.Write([]byte{'\n'})
 
+		// logLine dispatches a plain (non-JSON) line to the appropriate log
+		// level, with panic detection.
+		logLine := func(lineStr string) {
+			// Detect the start of a panic. Once a panic is seen, elevate all
+			// subsequent lines (the goroutine stack trace) to Error level so
+			// they are always visible.
+			if strings.HasPrefix(lineStr, "panic:") {
+				panicDetected = true
+			}
+
+			switch {
+			case panicDetected:
+				l.Error(lineStr)
+			case strings.HasPrefix(lineStr, "[TRACE]"):
+				l.Trace(lineStr)
+			case strings.HasPrefix(lineStr, "[DEBUG]"):
+				l.Debug(lineStr)
+			case strings.HasPrefix(lineStr, "[INFO]"):
+				l.Info(lineStr)
+			case strings.HasPrefix(lineStr, "[WARN]"):
+				l.Warn(lineStr)
+			case strings.HasPrefix(lineStr, "[ERROR]"):
+				l.Error(lineStr)
+			default:
+				l.Debug(lineStr)
+			}
+		}
+
+		// When log parsing is disabled, skip the JSON parse attempt and log
+		// the raw line directly.
+		if c.config.SkipLogParsing {
+			logLine(string(line))
+			continue
+		}
+
 		entry, err := parseJSON(line)
 		// If output is not JSON format, print directly to Debug
 		if err != nil {
 			// Attempt to infer the desired log level from the commonly used
 			// string prefixes
-			switch line := string(line); {
-			case strings.HasPrefix(line, "[TRACE]"):
-				l.Trace(line)
-			case strings.HasPrefix(line, "[DEBUG]"):
-				l.Debug(line)
-			case strings.HasPrefix(line, "[INFO]"):
-				l.Info(line)
-			case strings.HasPrefix(line, "[WARN]"):
-				l.Warn(line)
-			case strings.HasPrefix(line, "[ERROR]"):
-				l.Error(line)
-			default:
-				l.Debug(line)
-			}
+			logLine(string(line))
 		} else {
 			out := flattenKVPairs(entry.KVPairs)
 

@@ -276,6 +276,9 @@ type GRPCBroker struct {
 
 	muxer grpcmux.GRPCMuxer
 
+	// dialOpts are the default gRPC dial options applied by Dial.
+	dialOpts []grpc.DialOption
+
 	sync.Mutex
 }
 
@@ -285,7 +288,7 @@ type gRPCBrokerPending struct {
 	once   sync.Once
 }
 
-func newGRPCBroker(s streamer, tls *tls.Config, unixSocketCfg UnixSocketConfig, addrTranslator runner.AddrTranslator, muxer grpcmux.GRPCMuxer) *GRPCBroker {
+func newGRPCBroker(s streamer, tls *tls.Config, unixSocketCfg UnixSocketConfig, addrTranslator runner.AddrTranslator, muxer grpcmux.GRPCMuxer, dialOpts ...grpc.DialOption) *GRPCBroker {
 	return &GRPCBroker{
 		streamer: s,
 		tls:      tls,
@@ -297,6 +300,7 @@ func newGRPCBroker(s streamer, tls *tls.Config, unixSocketCfg UnixSocketConfig, 
 
 		unixSocketCfg:  unixSocketCfg,
 		addrTranslator: addrTranslator,
+		dialOpts:       dialOpts,
 	}
 }
 
@@ -518,10 +522,16 @@ func (b *GRPCBroker) muxDial(id uint32) func(string, time.Duration) (net.Conn, e
 	}
 }
 
-// Dial opens a connection by ID.
+// Dial opens a connection by ID using the broker's default dial options.
 func (b *GRPCBroker) Dial(id uint32) (conn *grpc.ClientConn, err error) {
+	return b.DialWithOptions(id, b.dialOpts...)
+}
+
+// DialWithOptions opens a connection by ID, passing the provided gRPC dial
+// options in addition to the broker's default dial options.
+func (b *GRPCBroker) DialWithOptions(id uint32, opts ...grpc.DialOption) (conn *grpc.ClientConn, err error) {
 	if b.muxer.Enabled() {
-		return dialGRPCConn(b.tls, b.muxDial(id))
+		return dialGRPCConn(b.tls, b.muxDial(id), opts...)
 	}
 
 	var c *plugin.ConnInfo
@@ -556,7 +566,7 @@ func (b *GRPCBroker) Dial(id uint32) (conn *grpc.ClientConn, err error) {
 		return nil, err
 	}
 
-	return dialGRPCConn(b.tls, netAddrDialer(addr))
+	return dialGRPCConn(b.tls, netAddrDialer(addr), opts...)
 }
 
 // NextId returns a unique ID to use next.

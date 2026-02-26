@@ -28,7 +28,10 @@ func ReattachFunc(pid int, addr net.Addr) runner.ReattachFunc {
 		// doesn't actually return an error if it can't find the process.
 		conn, err := net.Dial(addr.Network(), addr.String())
 		if err != nil {
-			p.Kill()
+			// Do not call p.Kill() here: the PID may have been recycled by
+			// the OS and we could kill an unrelated process. The caller
+			// (client.go Kill) handles cleanup when ErrProcessNotFound is
+			// returned.
 			return nil, ErrProcessNotFound
 		}
 		conn.Close()
