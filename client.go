@@ -272,6 +272,12 @@ type ClientConfig struct {
 	// UnixSocketConfig configures additional options for any Unix sockets
 	// that are created. Not normally required. Not supported on Windows.
 	UnixSocketConfig *UnixSocketConfig
+
+	// SkipLogParsing disables JSON log parsing for plugin stderr. When true,
+	// each line is logged verbatim without attempting to unmarshal it as an
+	// hclog JSON entry. This avoids the cost of JSON parsing for plugins that
+	// are known not to emit structured logs.
+	SkipLogParsing bool
 }
 
 type UnixSocketConfig struct {
@@ -1186,13 +1192,9 @@ func (c *Client) logStderr(name string, r io.Reader) {
 
 		c.config.Stderr.Write([]byte{'\n'})
 
-		entry, err := parseJSON(line)
-		// If output is not JSON format, print directly to Debug
-		if err != nil {
-			// Attempt to infer the desired log level from the commonly used
-			// string prefixes
-			lineStr := string(line)
-
+		// logLine dispatches a plain (non-JSON) line to the appropriate log
+		// level, with panic detection.
+		logLine := func(lineStr string) {
 			// Detect the start of a panic. Once a panic is seen, elevate all
 			// subsequent lines (the goroutine stack trace) to Error level so
 			// they are always visible.
@@ -1216,6 +1218,21 @@ func (c *Client) logStderr(name string, r io.Reader) {
 			default:
 				l.Debug(lineStr)
 			}
+		}
+
+		// When log parsing is disabled, skip the JSON parse attempt and log
+		// the raw line directly.
+		if c.config.SkipLogParsing {
+			logLine(string(line))
+			continue
+		}
+
+		entry, err := parseJSON(line)
+		// If output is not JSON format, print directly to Debug
+		if err != nil {
+			// Attempt to infer the desired log level from the commonly used
+			// string prefixes
+			logLine(string(line))
 		} else {
 			out := flattenKVPairs(entry.KVPairs)
 
