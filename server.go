@@ -193,17 +193,7 @@ func protocolVersion(opts *ServeConfig) (int, Protocol, PluginSet) {
 
 		// If we have a configured gRPC server we should select a protocol
 		if opts.GRPCServer != nil {
-			// All plugins in a set must use the same transport, so check the first
-			// for the protocol type
-			for _, p := range pluginSet {
-				switch p.(type) {
-				case Plugin:
-					protoType = ProtocolGRPC
-				default:
-					protoType = ProtocolGRPC
-				}
-				break
-			}
+			protoType = ProtocolGRPC
 		}
 
 		if slices.Contains(clientVersions, protoVersion) {
