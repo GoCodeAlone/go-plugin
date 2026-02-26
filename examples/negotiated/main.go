@@ -28,7 +28,7 @@ func main() {
 			"kv": &shared.KVPlugin{},
 		}
 	default:
-		fmt.Println("must set KV_PROTO to netrpc or grpc")
+		fmt.Println("must set KV_PROTO to grpc")
 		os.Exit(1)
 	}
 

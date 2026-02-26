@@ -119,10 +119,9 @@ Where:
     connecting to this plugin. The type must be "unix" or "tcp". The address
     is a path to the Unix socket for "unix" and an IP address for "tcp".
 
-  * `PROTOCOL` is the named protocol that the connection will use. If this
-    is omitted (older versions), this is "netrpc" for Go net/rpc. This can
-    also be "grpc". This is the protocol that the plugin wants to speak to
-    the host process with.
+  * `PROTOCOL` is the named protocol that the connection will use. The only
+    supported value is "grpc". This is the protocol that the plugin uses to
+    speak to the host process.
 
 For our example that is:
 

@@ -471,9 +471,7 @@ func Serve(opts *ServeConfig) {
 		// tests and its our only way to stop.
 		listener.Close()
 
-		// If this is a grpc server, then we also ask the server itself to
-		// end which will kill all connections. There isn't an easy way to do
-		// this for net/rpc currently but net/rpc is more and more unused.
+		// Ask the gRPC server to stop, which will kill all connections.
 		if s, ok := server.(*GRPCServer); ok {
 			s.Stop()
 		}

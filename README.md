@@ -78,11 +78,8 @@ must be properly secured to protect this configuration.
 ## Architecture
 
 The HashiCorp plugin system works by launching subprocesses and communicating
-over RPC (using standard `net/rpc` or [gRPC](http://www.grpc.io)). A single
-connection is made between any plugin and the host process. For net/rpc-based
-plugins, we use a [connection multiplexing](https://github.com/hashicorp/yamux)
-library to multiplex any other connections on top. For gRPC-based plugins,
-the HTTP2 protocol handles multiplexing.
+over [gRPC](http://www.grpc.io). A single connection is made between any plugin
+and the host process. The HTTP2 protocol handles multiplexing.
 
 This architecture has a number of benefits:
 
@@ -111,9 +108,8 @@ high-level steps that must be done. Examples are available in the
   1. Choose the interface(s) you want to expose for plugins.
 
   2. For each interface, implement an implementation of that interface
-     that communicates over a `net/rpc` connection or over a
-     [gRPC](http://www.grpc.io) connection or both. You'll have to implement
-     both a client and server implementation.
+     that communicates over a [gRPC](http://www.grpc.io) connection. You'll
+     have to implement both a client and server implementation.
 
   3. Create a `Plugin` implementation that knows how to create the RPC
      client/server for a given plugin type.
