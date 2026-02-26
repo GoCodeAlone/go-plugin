@@ -13,12 +13,12 @@ $ go build -o kv-plugin ./plugin-go
 # Write a value using proto version 3 and grpc
 $ KV_PROTO=grpc ./kv put hello world
 
-# Read it back using proto version 2 and netrpc
-$ KV_PROTO=netrpc ./kv get hello
+# Read it back using proto version 3 and grpc
+$ KV_PROTO=grpc ./kv get hello
 world
 
 Written from plugin version 3
-Read by plugin version 2
+Read by plugin version 3
 ```
 
 # Negotiated Protocol

@@ -211,9 +211,7 @@ type ClientConfig struct {
 	// By setting this, you can cause an error immediately on plugin start
 	// if an unsupported protocol is used with a good error message.
 	//
-	// If this isn't set at all (nil value), then only grpc is accepted.
-	// This is done for legacy reasons. You must explicitly opt-in to
-	// new protocols.
+	// If this isn't set at all (nil value), then only gRPC is accepted.
 	AllowedProtocols []Protocol
 
 	// Logger is the logger that the client will used. If none is provided,
@@ -997,7 +995,7 @@ func (c *Client) reattach() (net.Addr, error) {
 	c.address = c.config.Reattach.Addr
 	c.protocol = c.config.Reattach.Protocol
 	if c.protocol == "" {
-		// Default the protocol to net/rpc for backwards compatibility
+		// Default the protocol to gRPC
 		c.protocol = ProtocolGRPC
 	}
 

@@ -193,17 +193,7 @@ func protocolVersion(opts *ServeConfig) (int, Protocol, PluginSet) {
 
 		// If we have a configured gRPC server we should select a protocol
 		if opts.GRPCServer != nil {
-			// All plugins in a set must use the same transport, so check the first
-			// for the protocol type
-			for _, p := range pluginSet {
-				switch p.(type) {
-				case Plugin:
-					protoType = ProtocolGRPC
-				default:
-					protoType = ProtocolGRPC
-				}
-				break
-			}
+			protoType = ProtocolGRPC
 		}
 
 		if slices.Contains(clientVersions, protoVersion) {
@@ -481,9 +471,7 @@ func Serve(opts *ServeConfig) {
 		// tests and its our only way to stop.
 		listener.Close()
 
-		// If this is a grpc server, then we also ask the server itself to
-		// end which will kill all connections. There isn't an easy way to do
-		// this for net/rpc currently but net/rpc is more and more unused.
+		// Ask the gRPC server to stop, which will kill all connections.
 		if s, ok := server.(*GRPCServer); ok {
 			s.Stop()
 		}

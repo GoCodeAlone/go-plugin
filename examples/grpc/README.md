@@ -32,18 +32,6 @@ $ go build -o kv-go-grpc ./plugin-go-grpc
 $ export KV_PLUGIN="./kv-go-grpc"
 ```
 
-### Plugin: plugin-go-netrpc
-
-This plugin uses the builtin Go net/rpc mechanism to serve the plugin:
-
-```
-# This builds the plugin written in Go
-$ go build -o kv-go-netrpc ./plugin-go-netrpc
-
-# This tells the KV binary to use the "kv-go-netrpc" binary
-$ export KV_PLUGIN="./kv-go-netrpc"
-```
-
 ### Plugin: plugin-python
 
 This plugin is written in Python:

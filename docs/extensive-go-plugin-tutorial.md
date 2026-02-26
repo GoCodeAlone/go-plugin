@@ -197,8 +197,7 @@ Back to our previous example. The RPC client calls a specific Plugin function ca
 The server is pretty easy to follow:
 
 ~~~go
-// Here is the RPC server that GreeterRPC talks to, conforming to
-// the requirements of net/rpc
+// Here is the gRPC server that GRPCClient talks to.
 type GreeterRPCServer struct {
 	// This is the real implementation
 	Impl Greeter
