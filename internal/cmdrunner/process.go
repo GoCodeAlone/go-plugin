@@ -12,13 +12,11 @@ func pidAlive(pid int) bool {
 
 // pidWait blocks for a process to exit.
 func pidWait(pid int) error {
-	ticker := time.NewTicker(1 * time.Second)
+	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 
-	for range ticker.C {
-		if !pidAlive(pid) {
-			break
-		}
+	for pidAlive(pid) {
+		<-ticker.C
 	}
 
 	return nil
