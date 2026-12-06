@@ -90,6 +90,10 @@ type ServeConfig struct {
 	// server will create a default logger.
 	Logger hclog.Logger
 
+	// DirectProcessStdio preserves original process streams after the handshake.
+	// A matching Cmd-backed gRPC host request is required. Default is false.
+	DirectProcessStdio bool
+
 	// Test, if non-nil, will put plugin serving into "test mode". This is
 	// meant to be used as part of `go test` within a plugin's codebase to
 	// launch the plugin in-process and output a ReattachConfig.
@@ -258,6 +262,11 @@ func Serve(opts *ServeConfig) {
 	// negotiate the version and plugins
 	// start with default version in the handshake config
 	protoVersion, protoType, pluginSet := protocolVersion(opts)
+	if opts.DirectProcessStdio && (opts.Test != nil || protoType != ProtocolGRPC || !DirectProcessStdioRequested()) {
+		fmt.Fprintln(os.Stderr, "direct process stdio requires a matched Cmd-backed gRPC host")
+		exitCode = 1
+		return
+	}
 
 	logger := opts.Logger
 	if logger == nil {
@@ -406,6 +415,9 @@ func Serve(opts *ServeConfig) {
 			serverCert,
 			grpcBrokerMultiplexingSupported)
 
+		if opts.DirectProcessStdio {
+			protocolLine += "|" + DirectProcessStdioCapability
+		}
 		fmt.Printf("%s\n", protocolLine)
 		os.Stdout.Sync()
 	} else if ch := opts.Test.ReattachConfigCh; ch != nil {
@@ -444,7 +456,7 @@ func Serve(opts *ServeConfig) {
 	// to the normal stdout/stderr so output can show up in test logs. We
 	// also send to the stdio stream so that clients can continue working
 	// if they depend on that.
-	if opts.Test == nil || opts.Test.SyncStdio {
+	if !opts.DirectProcessStdio && (opts.Test == nil || opts.Test.SyncStdio) {
 		if opts.Test != nil {
 			// In test mode we need to maintain the original values so we can
 			// reset it.

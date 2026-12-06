@@ -93,6 +93,7 @@ type Client struct {
 	l                 sync.Mutex
 	address           net.Addr
 	runner            runner.AttachedRunner
+	processStdio      *processStdioRunner
 	client            ClientProtocol
 	protocol          Protocol
 	logger            hclog.Logger
@@ -163,6 +164,10 @@ type ClientConfig struct {
 	// that is already running. This isn't common.
 	Cmd      *exec.Cmd
 	Reattach *ReattachConfig
+
+	// ProcessStdio is an optional, exclusive Cmd-backed OS-pipe intake.
+	// Nil preserves the existing runner, stderr logger, and Close behavior.
+	ProcessStdio *ProcessStdioConfig
 
 	// RunnerFunc allows consumers to provide their own implementation of
 	// runner.Runner and control the context within which a plugin is executed.
@@ -262,6 +267,10 @@ type ClientConfig struct {
 	// calling AcceptAndServe from one side, wait for the other side to Dial
 	// before calling AcceptAndServe again.
 	GRPCBrokerMultiplex bool
+
+	// RequireDirectProcessStdio requires the matched original-stream mode.
+	// ProcessStdio must also be set. Default is false.
+	RequireDirectProcessStdio bool
 
 	// SkipHostEnv allows plugins to run without inheriting the parent process'
 	// environment variables.
@@ -602,6 +611,10 @@ func (c *Client) Start() (addr net.Addr, err error) {
 			return nil, fmt.Errorf("exactly one of Cmd, or Reattach, or RunnerFunc must be set")
 		}
 
+		if c.config.RequireDirectProcessStdio && c.config.ProcessStdio == nil {
+			return nil, ErrDirectProcessStdio
+		}
+
 		if c.config.SecureConfig != nil && c.config.Reattach != nil {
 			return nil, ErrSecureConfigAndReattach
 		}
@@ -609,6 +622,10 @@ func (c *Client) Start() (addr net.Addr, err error) {
 		if c.config.GRPCBrokerMultiplex && c.config.Reattach != nil {
 			return nil, fmt.Errorf("gRPC broker multiplexing is not supported with Reattach config")
 		}
+	}
+
+	if err := validateProcessStdioConfig(c.config); err != nil {
+		return nil, err
 	}
 
 	if c.config.Reattach != nil {
@@ -655,6 +672,7 @@ func (c *Client) Start() (addr net.Addr, err error) {
 		cmd.Env = append(cmd.Env, os.Environ()...)
 	}
 	cmd.Env = append(cmd.Env, env...)
+	cmd.Env = directProcessStdioEnvironment(cmd.Env, c.config.RequireDirectProcessStdio)
 	cmd.Stdin = os.Stdin
 
 	if c.config.SecureConfig != nil {
@@ -720,6 +738,10 @@ func (c *Client) Start() (addr net.Addr, err error) {
 		if err != nil {
 			return nil, err
 		}
+	case c.config.ProcessStdio != nil:
+		r := newProcessStdioRunner(cmd, *c.config.ProcessStdio)
+		c.processStdio = r
+		runner = r
 	default:
 		runner, err = cmdrunner.NewCmdRunner(c.logger, cmd)
 		if err != nil {
@@ -907,6 +929,12 @@ func (c *Client) Start() (addr net.Addr, err error) {
 			return addr, err
 		}
 
+		if c.config.RequireDirectProcessStdio {
+			if err := validateDirectProcessStdioHandshake(c.protocol, parts); err != nil {
+				return nil, err
+			}
+		}
+
 		// See if we have a TLS certificate from the server.
 		// Checking if the length is > 50 rules out catching the unused "extra"
 		// data returned from some older implementations.
@@ -930,6 +958,9 @@ func (c *Client) Start() (addr net.Addr, err error) {
 		}
 	}
 
+	if r, ok := runner.(*processStdioRunner); ok && err == nil && addr != nil {
+		r.decide(nil)
+	}
 	c.address = addr
 	return
 }
